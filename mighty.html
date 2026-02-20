@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>Casual Mighty Online</title>
+    <style>
+        :root {
+            --bg-color: #27ae60;
+            --card-white: #ffffff;
+            --primary: #f1c40f;
+            --accent: #e74c3c;
+        }
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-color);
+            font-family: 'Pretendard', sans-serif;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            height: 100vh;
+        }
+        #game-board {
+            position: relative;
+            width: 100%;
+            max-width: 1000px;
+            height: 80vh;
+            margin-top: 20px;
+            background: rgba(0,0,0,0.1);
+            border-radius: 50%;
+            border: 10px solid rgba(255,255,255,0.2);
+        }
+        .player {
+            position: absolute;
+            width: 100px;
+            text-align: center;
+            color: white;
+            font-weight: bold;
+        }
+        /* 플레이어 위치 배치 */
+        #p0 { bottom: 20px; left: 50%; transform: translateX(-50%); } /* 나 */
+        #p1 { left: 20px; top: 50%; transform: translateY(-50%); }
+        #p2 { left: 25%; top: 20px; }
+        #p3 { right: 25%; top: 20px; }
+        #p4 { right: 20px; top: 50%; transform: translateY(-50%); }
+
+        .hand {
+            display: flex;
+            justify-content: center;
+            gap: 5px;
+            position: fixed;
+            bottom: 20px;
+            width: 100%;
+        }
+        .card {
+            width: 60px;
+            height: 90px;
+            background: var(--card-white);
+            border-radius: 8px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 5px;
+            box-shadow: 2px 2px 5px rgba(0,0,0,0.3);
+            cursor: pointer;
+            transition: transform 0.2s;
+            user-select: none;
+            font-size: 1.2rem;
+        }
+        .card:hover { transform: translateY(-20px); z-index: 10; }
+        .card.red { color: #e74c3c; }
+        .card.black { color: #2c3e50; }
+        
+        #center-area {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            display: flex;
+            gap: 10px;
+        }
+        .played-card {
+            width: 60px;
+            height: 90px;
+            background: white;
+            border-radius: 8px;
+            border: 2px solid #ddd;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+        }
+        #status-bar {
+            background: rgba(0,0,0,0.7);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 20px;
+            margin-top: 10px;
+        }
+        .btn {
+            background: var(--primary);
+            border: none;
+            padding: 10px 20px;
+            border-radius: 10px;
+            font-weight: bold;
+            cursor: pointer;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="status-bar">마이티 작전 대기 중...</div>
+    <button class="btn" onclick="startGame()">게임 시작</button>
+
+    <div id="game-board">
+        <div id="p1" class="player">🕵️ 상대 1</div>
+        <div id="p2" class="player">🕵️ 상대 2</div>
+        <div id="p3" class="player">🕵️ 상대 3</div>
+        <div id="p4" class="player">🕵️ 상대 4</div>
+        <div id="p0" class="player">😎 나 (주공)</div>
+
+        <div id="center-area">
+            <!-- 낸 카드들이 보일 곳 -->
+        </div>
+    </div>
+
+    <div id="my-hand" class="hand"></div>
+
+<script>
+    const SUITS = ['♠', '◆', '♥', '♣'];
+    const RANKS = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'];
+    let deck = [];
+    let myHand = [];
+
+    // 카드 생성
+    function createDeck() {
+        deck = [];
+        for (let s of SUITS) {
+            for (let r of RANKS) {
+                deck.push({ suit: s, rank: r, color: (s==='♥'||s==='◆') ? 'red' : 'black' });
+            }
+        }
+        deck.push({ suit: '🃏', rank: 'Joker', color: 'black' }); // 조커 추가
+        shuffle(deck);
+    }
+
+    function shuffle(array) {
+        array.sort(() => Math.random() - 0.5);
+    }
+
+    function startGame() {
+        createDeck();
+        // 5명에게 10장씩 분배 (단순화)
+        myHand = deck.slice(0, 10).sort((a, b) => a.suit.localeCompare(b.suit));
+        renderHand();
+        document.getElementById('status-bar').innerText = "내 차례입니다. 카드를 선택하세요!";
+        document.getElementById('center-area').innerHTML = "";
+    }
+
+    function renderHand() {
+        const handDiv = document.getElementById('my-hand');
+        handDiv.innerHTML = '';
+        myHand.forEach((card, index) => {
+            const cardEl = document.createElement('div');
+            cardEl.className = `card ${card.color}`;
+            cardEl.innerHTML = `<div>${card.rank}</div><div>${card.suit}</div>`;
+            cardEl.onclick = () => playCard(index);
+            handDiv.appendChild(cardEl);
+        });
+    }
+
+    function playCard(index) {
+        const card = myHand[index];
+        
+        // 중앙에 카드 표시
+        const center = document.getElementById('center-area');
+        const playedEl = document.createElement('div');
+        playedEl.className = `played-card ${card.color}`;
+        playedEl.innerHTML = `${card.suit}${card.rank}`;
+        center.appendChild(playedEl);
+
+        // 손패에서 제거
+        myHand.splice(index, 1);
+        renderHand();
+
+        // AI들이 카드를 내는 시뮬레이션
+        setTimeout(aiPlay, 500);
+    }
+
+    function aiPlay() {
+        const center = document.getElementById('center-area');
+        if (center.children.length >= 5) {
+            setTimeout(() => {
+                center.innerHTML = "";
+                document.getElementById('status-bar').innerText = "다음 턴!";
+            }, 1000);
+            return;
+        }
+
+        // 간단한 AI: 무작위 카드 제출 효과
+        const aiCard = deck[Math.floor(Math.random() * deck.length)];
+        const playedEl = document.createElement('div');
+        playedEl.className = `played-card ${(aiCard.suit==='♥'||aiCard.suit==='◆') ? 'red' : 'black'}`;
+        playedEl.innerHTML = `${aiCard.suit}${aiCard.rank}`;
+        center.appendChild(playedEl);
+
+        if (center.children.length < 5) {
+            setTimeout(aiPlay, 300);
+        } else {
+            document.getElementById('status-bar').innerText = "이번 트릭 종료!";
+            setTimeout(() => { center.innerHTML = ""; }, 1500);
+        }
+    }
+</script>
+</body>
+</html>
